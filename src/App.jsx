@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react'
+import LocationPicker from './components/LocationPicker'
+import AdminDashboard from './components/AdminDashboard'
 
 const initialReports = [
   { id: 'RW-1024', location: 'Sahyadri College Road', status: 'Under review', severity: 'High', date: 'Today' },
@@ -9,9 +11,11 @@ export default function App() {
   const [page, setPage] = useState('report')
   const [role, setRole] = useState('citizen')
   const [file, setFile] = useState(null)
+  
   const [preview, setPreview] = useState('')
   const [location, setLocation] = useState('')
   const [details, setDetails] = useState('')
+  const [coordinates, setCoordinates] = useState(null)
   const [reports, setReports] = useState(initialReports)
   const [message, setMessage] = useState('')
   const [email, setEmail] = useState('')
@@ -31,27 +35,45 @@ export default function App() {
     setMessage('')
   }
 
-  function submitReport(e) {
-    e.preventDefault()
-    if (!file || !location.trim()) {
-      setMessage('Please upload a pothole photo and enter its location.')
-      return
-    }
-    const newReport = {
-      id: `RW-${Math.floor(1000 + Math.random() * 9000)}`,
-      location: location.trim(),
-      status: 'Submitted',
-      severity: 'Pending AI analysis',
-      date: 'Just now'
-    }
-    setReports(prev => [newReport, ...prev])
-    setMessage('Report submitted in this demo. Connect the AI/backend API to run real pothole detection.')
-    setFile(null)
-    setPreview('')
-    setLocation('')
-    setDetails('')
-    e.target.reset()
+function submitReport(e) {
+  e.preventDefault()
+
+  if (!file || (!location.trim() && !coordinates)) {
+    setMessage(
+      'Please upload a photo and provide a location using the address field or map.'
+    )
+    return
   }
+
+  const newReport = {
+    id: `RW-${Date.now()}`,
+
+    location: location.trim() || 'Selected map location',
+
+    latitude: coordinates?.[0] ?? null,
+    longitude: coordinates?.[1] ?? null,
+
+    details: details,
+
+    status: 'Submitted',
+    severity: 'Pending AI analysis',
+    date: 'Just now'
+  }
+
+  setReports(prev => [newReport, ...prev])
+
+  setMessage(
+    'Report submitted successfully in demo mode.'
+  )
+
+  setFile(null)
+  setPreview('')
+  setLocation('')
+  setCoordinates(null)
+  setDetails('')
+
+  e.target.reset()
+}
 
   function signIn(e) {
     e.preventDefault()
@@ -84,6 +106,10 @@ export default function App() {
             {file && <div className="file-row">✓ {file.name}<button type="button" onClick={() => {setFile(null); setPreview('')}}>Remove</button></div>}
             <label className="field-label" htmlFor="location">Location <span>Required</span></label>
             <div className="input-wrap"><span>⌖</span><input id="location" value={location} onChange={e => setLocation(e.target.value)} placeholder="Enter road, area or landmark" /></div>
+            <LocationPicker
+            coordinates={coordinates}
+            onLocationChange={setCoordinates}
+            />
             <label className="field-label" htmlFor="details">Additional details <small>Optional</small></label>
             <textarea id="details" rows="3" value={details} onChange={e => setDetails(e.target.value)} placeholder="Describe the pothole, nearby landmark or any safety concern..." />
             {message && <div className="notice">{message}</div>}
@@ -98,7 +124,20 @@ export default function App() {
 
       {page === 'dashboard' && <section className="content"><div className="stats-grid"><Stat label="Total reports" value={stats.total} /><Stat label="Awaiting action" value={stats.pending} /><Stat label="Resolved" value={stats.resolved} /></div><div className="panel"><div className="section-heading"><div><h2>Recent reports</h2><p>Community-submitted road issues</p></div><span className="step-pill">LIVE DEMO DATA</span></div><ReportTable reports={reports} /></div></section>}
 
-      {page === 'admin' && <section className="content"><div className="stats-grid"><Stat label="All reports" value={stats.total} /><Stat label="Needs review" value={stats.pending} /><Stat label="Completed" value={stats.resolved} /></div><div className="panel"><div className="section-heading"><div><h2>Manage reports</h2><p>Demo admin view · status changes are local to this browser session.</p></div><span className="step-pill">ADMIN</span></div><ReportTable reports={reports} admin onResolve={id => setReports(prev => prev.map(r => r.id === id ? {...r, status: 'Resolved'} : r))} /></div></section>}
+      {page === 'admin' && (
+  <AdminDashboard
+    reports={reports}
+    onStatusChange={(id, status) => {
+      setReports(prev =>
+        prev.map(report =>
+          report.id === id
+            ? { ...report, status }
+            : report
+        )
+      )
+    }}
+  />
+)}
 
       {page === 'account' && <section className="account-wrap"><div className="panel account-panel"><div className="brand large"><div className="brand-mark">R</div><div><strong>RoadWatch</strong><small>COMMUNITY ROAD SAFETY</small></div></div><h2>Sign in to continue</h2><p>Access your reports and help improve local roads.</p><form onSubmit={signIn}><label className="field-label" htmlFor="email">Email address</label><input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /><label className="field-label" htmlFor="password">Password</label><input id="password" type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter password" /><button className="primary-btn">Continue <span>→</span></button>{message && <div className="notice">{message}</div>}</form><small className="muted"> </small></div></section>}
       <footer>RoadWatch 2.0 <span>Building safer roads, together.</span></footer>
