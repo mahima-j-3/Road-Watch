@@ -1,14 +1,21 @@
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime
 
 
 # User Registration
 class UserCreate(BaseModel):
-    name: str
+    name: str = Field(
+        min_length=3,
+        max_length=50,
+        pattern=r"^[A-Za-z ]+$"
+    )
     email: EmailStr
-    password: str
+    password: str = Field(
+        min_length=8,
+        max_length=20
+    )
 
 
 # User Response
@@ -44,4 +51,6 @@ class ReportOut(BaseModel):
 
 # Admin Status Update
 class StatusUpdate(BaseModel):
-    status: str
+    status: str = Field(
+        pattern=r"^(Pending|Verified|Rejected|Resolved)$"
+    )
