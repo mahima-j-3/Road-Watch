@@ -4,6 +4,7 @@ from sqlalchemy.sql import func
 from .database import Base
 
 
+# User Model
 class User(Base):
     __tablename__ = "users"
 
@@ -14,11 +15,15 @@ class User(Base):
     role = Column(String(20), default="user")
 
 
+# Report Model
 class Report(Base):
     __tablename__ = "reports"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+
+    # Login is optional for report submission
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
     description = Column(String(500), nullable=False)
     image_path = Column(String(255), nullable=False)
     latitude = Column(Float, nullable=False)

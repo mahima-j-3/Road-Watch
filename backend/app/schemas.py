@@ -30,7 +30,7 @@ class Token(BaseModel):
 # Report Response
 class ReportOut(BaseModel):
     id: int
-    user_id: int
+    user_id: Optional[int] = None
     description: str
     image_path: str
     latitude: float

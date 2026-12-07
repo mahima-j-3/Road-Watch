@@ -60,6 +60,7 @@ export async function getCurrentUser() {
 }
 
 // SUBMIT POTHOLE REPORT
+// Token is optional for public report submission
 export async function submitReport(reportData) {
   const formData = new FormData();
 
@@ -68,11 +69,16 @@ export async function submitReport(reportData) {
   formData.append("longitude", reportData.longitude);
   formData.append("image", reportData.image);
 
+  const token = getToken();
+  const headers = {};
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${API_BASE_URL}/reports/`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${getToken()}`,
-    },
+    headers,
     body: formData,
   });
 
