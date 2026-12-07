@@ -1,4 +1,12 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+  loginUser,
+  getCurrentUser,
+  submitReport as submitReportToAPI,
+  getMyReports,
+  getAdminReports,
+  updateReportStatus
+} from './api'
 import LocationPicker from './components/LocationPicker'
 import AdminDashboard from './components/AdminDashboard'
 
@@ -20,12 +28,71 @@ export default function App() {
   const [message, setMessage] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [currentUser, setCurrentUser] = useState(null)
+  useEffect(() => {
+  async function checkLogin() {
+    const token = localStorage.getItem('roadwatch_token')
+
+    if (!token) return
+
+    try {
+      const user = await getCurrentUser()
+      setCurrentUser(user)
+      setRole(user.role === 'admin' ? 'admin' : 'citizen')
+      if (user.role !== 'admin') {
+  await loadMyReports()
+} else {
+  await loadAdminReports()
+} 
+    } catch (error) {
+      localStorage.removeItem('roadwatch_token')
+      setCurrentUser(null)
+      setRole('citizen')
+    }
+  }
+
+  checkLogin()
+}, [])
+async function loadMyReports() {
+  try {
+    const data = await getMyReports()
+    setReports(data)
+  } catch (error) {
+    setMessage(error.message || 'Could not load your reports.')
+  }
+}
+async function loadAdminReports() {
+  try {
+    const data = await getAdminReports()
+    setReports(data)
+  } catch (error) {
+    setMessage(error.message || 'Could not load admin reports.')
+  }
+}
+  function logout() {
+  localStorage.removeItem('roadwatch_token')
+  setCurrentUser(null)
+  setRole('citizen')
+  setPage('report')
+  setEmail('')
+  setPassword('')
+  setMessage('You have been logged out.')
+}
 
   const stats = useMemo(() => ({
-    total: reports.length,
-    pending: reports.filter(r => r.status !== 'Resolved').length,
-    resolved: reports.filter(r => r.status === 'Resolved').length,
-  }), [reports])
+  total: reports.length,
+
+  pending: reports.filter(r =>
+    r.status === 'Pending' ||
+    r.status === 'Submitted' ||
+    r.status === 'Under review'
+  ).length,
+
+  resolved: reports.filter(
+    r => r.status === 'Resolved'
+  ).length,
+
+}), [reports])
 
   function chooseFile(e) {
     const selected = e.target.files?.[0]
@@ -35,50 +102,73 @@ export default function App() {
     setMessage('')
   }
 
-function submitReport(e) {
+async function submitReport(e) {
   e.preventDefault()
 
-  if (!file || (!location.trim() && !coordinates)) {
-    setMessage(
-      'Please upload a photo and provide a location using the address field or map.'
-    )
+  if (!currentUser) {
+    setMessage('Please sign in before submitting a report.')
+    setPage('account')
     return
   }
 
-  const newReport = {
-    id: `RW-${Date.now()}`,
-
-    location: location.trim() || 'Selected map location',
-
-    latitude: coordinates?.[0] ?? null,
-    longitude: coordinates?.[1] ?? null,
-
-    details: details,
-
-    status: 'Submitted',
-    severity: 'Pending AI analysis',
-    date: 'Just now'
+  if (!file || !coordinates) {
+    setMessage('Please upload a photo and select your location on the map.')
+    return
   }
 
-  setReports(prev => [newReport, ...prev])
+  setMessage('Submitting your report...')
 
-  setMessage(
-    'Report submitted successfully in demo mode.'
-  )
+  try {
+    const report = await submitReportToAPI({
+      description: `${location.trim() || 'Selected map location'} - ${details}`,
+      latitude: coordinates[0],
+      longitude: coordinates[1],
+      image: file
+    })
 
-  setFile(null)
-  setPreview('')
-  setLocation('')
-  setCoordinates(null)
-  setDetails('')
+    setReports(prev => [report, ...prev])
 
-  e.target.reset()
+    setMessage('Report submitted successfully!')
+
+    setFile(null)
+    setPreview('')
+    setLocation('')
+    setCoordinates(null)
+    setDetails('')
+
+    e.target.reset()
+  } catch (error) {
+    setMessage(error.message || 'Failed to submit report.')
+  }
+}
+  
+  async function signIn(e) {
+  e.preventDefault()
+  setMessage('Signing in...')
+
+  try {
+    await loginUser(email, password)
+
+    const user = await getCurrentUser()
+
+setCurrentUser(user)
+setRole(user.role === 'admin' ? 'admin' : 'citizen')
+
+if (user.role !== 'admin') {
+  await loadMyReports()
+} else {
+  await loadAdminReports()
 }
 
-  function signIn(e) {
-    e.preventDefault()
-    setMessage(`Demo sign-in submitted for ${email}. Authentication needs a backend connection.`)
+    setMessage('Login successful!')
+    setPage(user.role === 'admin' ? 'admin' : 'dashboard')
+
+    setPassword('')
+  } catch (error) {
+    localStorage.removeItem('roadwatch_token')
+    setMessage(error.message || 'Login failed. Please try again.')
   }
+}
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -86,8 +176,26 @@ function submitReport(e) {
       <div className="nav-label">WORKSPACE</div>
       <button className={page === 'report' ? 'nav active' : 'nav'} onClick={() => setPage('report')}>＋ <span>Report a pothole</span></button>
       <button className={page === 'dashboard' ? 'nav active' : 'nav'} onClick={() => setPage('dashboard')}>▦ <span>Dashboard</span></button>
-      <button className={page === 'admin' ? 'nav active' : 'nav'} onClick={() => setPage('admin')}>⚙ <span>Admin panel</span></button>
-      <button className={page === 'account' ? 'nav active' : 'nav'} onClick={() => setPage('account')}>◎ <span>Sign in</span></button>
+      {role === 'admin' && (
+        <button
+         className={page === 'admin' ? 'nav active' : 'nav'}
+         onClick={() => setPage('admin')}
+       >
+         ⚙ <span>Admin panel</span>
+        </button>
+      )}      
+      {currentUser ? (
+  <button className="nav" onClick={logout}>
+    ↪ <span>Logout</span>
+  </button>
+) : (
+  <button
+    className={page === 'account' ? 'nav active' : 'nav'}
+    onClick={() => setPage('account')}
+  >
+    ◎ <span>Sign in</span>
+  </button>
+)}
       <div className="sidebar-bottom"><span className="online-dot"></span> Prototype environment <small>RoadWatch 2.0 · Frontend</small></div>
     </aside>
 
@@ -126,17 +234,17 @@ function submitReport(e) {
 
       {page === 'admin' && (
   <AdminDashboard
-    reports={reports}
-    onStatusChange={(id, status) => {
-      setReports(prev =>
-        prev.map(report =>
-          report.id === id
-            ? { ...report, status }
-            : report
-        )
-      )
-    }}
-  />
+  reports={reports}
+  onStatusChange={async (id, status) => {
+    try {
+      await updateReportStatus(id, status)
+      await loadAdminReports()
+      setMessage('Report status updated successfully!')
+    } catch (error) {
+      setMessage(error.message || 'Failed to update report status.')
+    }
+  }}
+/>
 )}
 
       {page === 'account' && <section className="account-wrap"><div className="panel account-panel"><div className="brand large"><div className="brand-mark">R</div><div><strong>RoadWatch</strong><small>COMMUNITY ROAD SAFETY</small></div></div><h2>Sign in to continue</h2><p>Access your reports and help improve local roads.</p><form onSubmit={signIn}><label className="field-label" htmlFor="email">Email address</label><input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /><label className="field-label" htmlFor="password">Password</label><input id="password" type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter password" /><button className="primary-btn">Continue <span>→</span></button>{message && <div className="notice">{message}</div>}</form><small className="muted"> </small></div></section>}
@@ -148,6 +256,81 @@ function submitReport(e) {
 function Stat({label, value}) {
   return <div className="stat-card"><small>{label}</small><strong>{value}</strong><span>Prototype data</span></div>
 }
-function ReportTable({reports, admin, onResolve}) {
-  return <div className="table-scroll"><table><thead><tr><th>REPORT ID</th><th>LOCATION</th><th>SEVERITY</th><th>STATUS</th><th>DATE</th>{admin && <th>ACTION</th>}</tr></thead><tbody>{reports.map(r => <tr key={r.id}><td className="report-id">{r.id}</td><td>{r.location}</td><td>{r.severity}</td><td><span className={'status ' + (r.status === 'Resolved' ? 'resolved' : 'pending')}>{r.status}</span></td><td>{r.date}</td>{admin && <td>{r.status !== 'Resolved' ? <button className="text-btn" onClick={() => onResolve(r.id)}>Mark resolved</button> : '—'}</td>}</tr>)}</tbody></table></div>
+
+function ReportTable({ reports, admin, onResolve }) {
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>REPORT ID</th>
+            <th>LOCATION / DESCRIPTION</th>
+            <th>SEVERITY</th>
+            <th>STATUS</th>
+            <th>DATE</th>
+            {admin && <th>ACTION</th>}
+          </tr>
+        </thead>
+
+        <tbody>
+          {reports.length === 0 ? (
+            <tr>
+              <td colSpan={admin ? 6 : 5}>
+                No reports available.
+              </td>
+            </tr>
+          ) : (
+            reports.map(r => (
+              <tr key={r.id}>
+                <td className="report-id">
+                  {String(r.id).startsWith('RW-')
+                    ? r.id
+                    : `RW-${r.id}`}
+                </td>
+
+                <td>
+                  {r.location || r.description || 'Location unavailable'}
+                </td>
+
+                <td>
+                  {r.severity || 'Pending AI analysis'}
+                </td>
+
+                <td>
+                  <span
+                    className={
+                      'status ' +
+                      (r.status === 'Resolved' ? 'resolved' : 'pending')
+                    }
+                  >
+                    {r.status}
+                  </span>
+                </td>
+
+                <td>
+                  {r.created_at
+                    ? new Date(r.created_at).toLocaleDateString()
+                    : r.date || 'Not available'}
+                </td>
+
+                {admin && (
+                  <td>
+                    {r.status !== 'Resolved' ? (
+                      <button
+                        className="text-btn"
+                        onClick={() => onResolve(r.id)}
+                      >
+                        Mark resolved
+                      </button>
+                    ) : '—'}
+                  </td>
+                )}
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
 }
+

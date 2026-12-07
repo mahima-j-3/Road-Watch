@@ -8,9 +8,7 @@ export default function AdminDashboard({
   const total = reports.length
 
   const pending = reports.filter(
-    report =>
-      report.status === 'Submitted' ||
-      report.status === 'Under review'
+    report => report.status === 'Pending'
   ).length
 
   const verified = reports.filter(
@@ -77,7 +75,7 @@ export default function AdminDashboard({
             <thead>
               <tr>
                 <th>REPORT ID</th>
-                <th>LOCATION</th>
+                <th>DESCRIPTION / LOCATION</th>
                 <th>COORDINATES</th>
                 <th>STATUS</th>
                 <th>DATE</th>
@@ -99,10 +97,12 @@ export default function AdminDashboard({
                   <tr key={report.id}>
 
                     <td className="report-id">
-                      {report.id}
+                      RW-{report.id}
                     </td>
 
-                    <td>{report.location}</td>
+                    <td>
+                      {report.description || 'No description'}
+                    </td>
 
                     <td>
                       {report.latitude != null &&
@@ -117,12 +117,16 @@ export default function AdminDashboard({
                       </span>
                     </td>
 
-                    <td>{report.date}</td>
+                    <td>
+                      {report.created_at
+                        ? new Date(report.created_at).toLocaleDateString()
+                        : 'Not available'}
+                    </td>
 
                     <td>
                       <div className="admin-actions">
 
-                        {report.status === 'Submitted' && (
+                        {report.status === 'Pending' && (
                           <button
                             className="text-btn"
                             onClick={() =>
