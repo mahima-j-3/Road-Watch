@@ -1,6 +1,6 @@
-
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+  import.meta.env.VITE_API_URL ||
+  "https://acceptable-cooperation-production-988aef96.up.railway.app";
 
 function getToken() {
   return localStorage.getItem("roadwatch_token");
