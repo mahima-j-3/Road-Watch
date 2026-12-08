@@ -12,7 +12,7 @@ import LocationPicker from './components/LocationPicker'
 import AdminDashboard from './components/AdminDashboard'
 
 export default function App() {
-  const [page, setPage] = useState('report')
+  const [page, setPage] = useState('home')  
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
   const [location, setLocation] = useState('')
@@ -23,6 +23,7 @@ export default function App() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [currentUser, setCurrentUser] = useState(null)
+  const [aiResult, setAiResult] = useState(null)
 
   // Check existing admin login
   useEffect(() => {
@@ -67,7 +68,7 @@ export default function App() {
     localStorage.removeItem('roadwatch_token')
     setCurrentUser(null)
     setReports([])
-    setPage('report')
+    setPage('home')
     setEmail('')
     setPassword('')
     setMessage('Admin logged out successfully.')
@@ -113,6 +114,7 @@ export default function App() {
         longitude: coordinates[1],
         image: file
       })
+      setAiResult(response.ai_result)
 
       setMessage('Report submitted successfully! Thank you.')
 
@@ -179,6 +181,16 @@ export default function App() {
         </div>
 
         <div className="nav-label">WORKSPACE</div>
+        <button
+  className={page === 'home' ? 'nav active' : 'nav'}
+  onClick={() => {
+    setPage('home')
+    setMessage('')
+  }}
+>
+  <span>⌂</span>
+  <span>Home</span>
+</button>
 
         <button
           className={page === 'report' ? 'nav active' : 'nav'}
@@ -232,11 +244,14 @@ export default function App() {
           <div>
             <span className="eyebrow">ROAD SAFETY PLATFORM</span>
             <h1>
-              {page === 'report'
-                ? 'Report a road issue'
-                : page === 'admin'
-                  ? 'Admin Dashboard'
-                  : 'Admin Sign In'}
+              {page === 'home'
+  ? 'Welcome to RoadWatch'
+  : page === 'report'
+    ? 'Report a road issue'
+    : page === 'admin'
+      ? 'Admin Dashboard'
+      : 'Admin Sign In'}
+              
             </h1>
           </div>
 
@@ -252,6 +267,73 @@ export default function App() {
         </header>
 
         {/* PUBLIC REPORT PAGE */}
+        {/* LANDING PAGE */}
+{page === 'home' && (
+  <section className="landing-page">
+
+    <div className="landing-hero">
+      <div className="hero-content">
+        <span className="eyebrow">SMARTER ROADS. SAFER COMMUNITIES.</span>
+
+        <h2>
+          Every road deserves
+          <span> attention.</span>
+        </h2>
+
+        <p>
+          Help identify potholes and damaged roads in your community.
+          Upload a photo, mark the location and let RoadWatch do the rest.
+        </p>
+
+        <button
+          className="primary-btn hero-btn"
+          onClick={() => {
+            setPage('report')
+            setMessage('')
+          }}
+        >
+          Report a road issue <span>→</span>
+        </button>
+
+        <small className="hero-note">
+          No registration required · Free community reporting
+        </small>
+      </div>
+
+      <div className="hero-visual">
+        <div className="visual-card">
+          <span className="visual-label">ROADWATCH INTELLIGENCE</span>
+          <div className="visual-symbol">⌖</div>
+          <h3>Better roads start with awareness.</h3>
+          <p>Report. Detect. Improve.</p>
+          <div className="visual-line"></div>
+          <span className="visual-status">COMMUNITY POWERED</span>
+        </div>
+      </div>
+    </div>
+
+    <div className="landing-features">
+      <div>
+        <span>01</span>
+        <h3>Report</h3>
+        <p>Upload a photograph of a pothole or damaged road.</p>
+      </div>
+
+      <div>
+        <span>02</span>
+        <h3>Locate</h3>
+        <p>Pinpoint the exact location using our interactive map.</p>
+      </div>
+
+      <div>
+        <span>03</span>
+        <h3>Improve</h3>
+        <p>Help authorities identify and address road issues.</p>
+      </div>
+    </div>
+
+  </section>
+)}
         {page === 'report' && (
           <section className="content-grid">
 
@@ -347,9 +429,56 @@ export default function App() {
                 />
 
                 {message && (
-                  <div className="notice">{message}</div>
-                )}
+  <div className="notice">{message}</div>
+)}
 
+{aiResult && (
+  <div className="ai-result-card">
+    <div className="ai-result-header">
+      <span className="ai-result-icon">✦</span>
+      <div>
+        <span className="eyebrow">ROADWATCH AI ANALYSIS</span>
+        <h3>
+          {aiResult.detected ? 'Pothole detected' : 'No pothole detected'}
+        </h3>
+      </div>
+      <span className="ai-status">
+        {aiResult.detected ? 'Detected' : 'Clear'}
+      </span>
+    </div>
+
+    <div className="ai-confidence">
+      <div>
+        <small>Detection confidence</small>
+        <h2>
+          {typeof aiResult.confidence === 'number'
+            ? `${(aiResult.confidence * 100).toFixed(2)}%`
+            : 'N/A'}
+        </h2>
+      </div>
+
+      <div className="ai-count">
+        <strong>{aiResult.count ?? 0}</strong>
+        <small>Objects detected</small>
+      </div>
+    </div>
+
+    {aiResult.detections?.length > 0 && (
+      <div className="ai-detections">
+        {aiResult.detections.map((item, index) => (
+          <div key={index} className="ai-detection-row">
+            <span>{item.class}</span>
+            <strong>
+              {typeof item.confidence === 'number'
+                ? `${(item.confidence * 100).toFixed(2)}%`
+                : 'N/A'}
+            </strong>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+)}
                 <button className="primary-btn" type="submit">
                   Submit road report <span>→</span>
                 </button>
