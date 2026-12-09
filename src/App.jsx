@@ -15,7 +15,7 @@ export default function App() {
   const [page, setPage] = useState('home')  
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
-  const [location, setLocation] = useState('')
+  
   const [details, setDetails] = useState('')
   const [coordinates, setCoordinates] = useState(null)
   const [reports, setReports] = useState([])
@@ -103,10 +103,7 @@ export default function App() {
     setMessage('Submitting your report...')
 
     try {
-      const description = [
-        location.trim(),
-        details.trim()
-      ].filter(Boolean).join(' - ') || 'Road damage reported'
+    const description = details.trim() || 'Road damage reported'  
 
       await submitReportToAPI({
         description,
@@ -120,7 +117,7 @@ export default function App() {
 
       setFile(null)
       setPreview('')
-      setLocation('')
+      
       setCoordinates(null)
       setDetails('')
       e.target.reset()
@@ -397,19 +394,7 @@ export default function App() {
                   </div>
                 )}
 
-                <label className="field-label" htmlFor="location">
-                  Location
-                </label>
-
-                <div className="input-wrap">
-                  <span>⌖</span>
-                  <input
-                    id="location"
-                    value={location}
-                    onChange={e => setLocation(e.target.value)}
-                    placeholder="Enter road, area or landmark"
-                  />
-                </div>
+                
 
                 <LocationPicker
                   coordinates={coordinates}
